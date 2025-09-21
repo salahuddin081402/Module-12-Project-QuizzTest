@@ -1,0 +1,483 @@
+<!-- Author: Salahuddin Ahmed 
+     Batch: 09
+     Module:12 
+     Project: Quizz Test
+     Date: 21/09/2025
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Date Limited Quiz App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root { --brand:#0d6efd; --muted:#666; --card:#fff; --bg:#f4f4f4; }
+    body { font-family: Arial, sans-serif; background: var(--bg); margin:0; padding:20px; }
+    .container { max-width: 760px; margin:auto; background:var(--card); padding:20px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.12);}
+    h1,h2 { text-align:center; margin:0 0 12px; }
+    .hidden { display:none; }
+    .btn { background: var(--brand); color:#fff; border:0; padding:10px 14px; border-radius:6px; cursor:pointer; }
+    .btn:disabled { opacity:.6; cursor:not-allowed; }
+    .btn-block { width:100%; }
+    .btn-secondary { background:#6c757d; }
+    .meta { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+    .badge { background:#eef4ff; color:#173b8f; border:1px solid #cfe0ff; padding:4px 8px; border-radius:999px; font-size:13px; }
+    .muted { color:var(--muted); font-size:14px; }
+    .timer { font-weight:bold; color:#c62828; }
+    .notice { background:#fff3cd; border:1px solid #ffeeba; color:#856404; border-radius:8px; padding:10px 12px; margin:10px 0; }
+    .danger { background:#fdecea; border-color:#facdca; color:#b3261e; }
+    input[type="text"], input[type="email"] { width:100%; padding:9px; border:1px solid #ccc; border-radius:6px; margin:6px 0 12px; }
+    fieldset { border:1px solid #eee; border-radius:8px; padding:10px 12px; margin:12px 0; }
+    legend { font-weight:bold; padding:0 6px; }
+    label { display:block; margin:6px 0; cursor:pointer; }
+    .top-row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+    @media (max-width:600px){ .container{padding:16px;} .btn{width:100%;} }
+  </style>
+</head>
+<body>
+
+  <!-- Login -->
+  <div class="container" id="loginPage">
+    <h1>Login</h1>
+    <form id="loginForm">
+      <label>Name
+        <input type="text" id="username" required />
+      </label>
+      <label>Email
+        <input type="email" id="email" required />
+      </label>
+      <button type="submit" class="btn btn-block">Login</button>
+    </form>
+    <p id="loginInfo" class="muted"></p>
+    <div id="blockMsg" class="notice hidden"></div>
+  </div>
+
+  <!-- Quiz -->
+  <div class="container hidden" id="quizPage">
+    <h2>Quiz</h2>
+
+    <div class="meta">
+      <span id="attemptBadge" class="badge">Attempt 0/10</span>
+      <span id="loginCountBadge" class="muted">Logins: 0</span>
+      <span id="answeredBadge" class="badge">Answered 0/10</span>
+      <span class="timer" id="timer">Time left: 20:00</span>
+    </div>
+
+    <div id="dateNotice" class="notice hidden">
+      Attempting outside the allowed date range will deduct 50% from the score.
+    </div>
+    <div id="timeBudgetNotice" class="notice danger hidden"></div>
+
+    <div id="startWrap">
+      <button id="startBtn" class="btn btn-block">Start Quiz</button>
+    </div>
+
+    <form id="quizForm" class="hidden"></form>
+
+    <div class="top-row">
+      <button id="submitBtn" class="btn hidden">Submit Quiz</button>
+      <!-- No logout button on quiz page per request -->
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="container hidden" id="resultPage">
+    <h2>Result</h2>
+    <div id="result" style="text-align:center; font-size:22px; font-weight:bold; margin-bottom:6px;"></div>
+    <p id="penaltyInfo" class="muted"></p>
+    <p id="attemptInfo"></p>
+    <p id="loginCountInfo" class="muted"></p>
+    <div class="top-row" style="margin-top:10px;">
+      <button id="takeAgainBtn" class="btn">Take Again</button>
+      <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+    </div>
+  </div>
+
+<script>
+/* config */
+const CONFIG = {
+  startDate: "2025-09-15",
+  endDate:   "2025-09-25",
+  durationMinutes: 20,     // total time budget across attempts
+  maxAttempts: 10
+};
+
+/* questions */
+const quizQuestions = [
+  {q: "What is 2+2?", options: ["3","4","5","6"], answer: "4"},
+  {q: "Which keyword declare variable in JS?", options: ["var","int","string","def"], answer: "var"},
+  {q: "JSON stands for?", options: ["Java Source Object Notation","JavaScript Object Notation","JavaScript Order Number","None"], answer: "JavaScript Object Notation"},
+  {q: "Which method adds item to end of array?", options: ["push()","pop()","shift()","unshift()"], answer: "push()"},
+  {q: "Which object gives browser info?", options: ["window","navigator","document","location"], answer: "navigator"},
+  {q: "Which method converts string to uppercase?", options: ["toLowerCase()","toUpperCase()","charAt()","slice()"], answer: "toUpperCase()"},
+  {q: "Which method gives current date?", options: ["Date.now()","new Date()","Math.random()","Number()"], answer: "new Date()"},
+  {q: "Which operator checks both value & type?", options: ["==","=","===","!=="], answer: "===",},
+  {q: "DOM stands for?", options: ["Document Object Model","Data Object Method","Desktop Object Manager","None"], answer: "Document Object Model"},
+  {q: "Which event fires when button clicked?", options: ["onload","onchange","onclick","onsubmit"], answer: "onclick"},
+];
+
+/* elements */
+const loginPage = document.getElementById("loginPage");
+const quizPage = document.getElementById("quizPage");
+const resultPage = document.getElementById("resultPage");
+
+const loginForm = document.getElementById("loginForm");
+const usernameEl = document.getElementById("username");
+const emailEl = document.getElementById("email");
+const loginInfo = document.getElementById("loginInfo");
+const blockMsg = document.getElementById("blockMsg");
+
+const attemptBadge = document.getElementById("attemptBadge");
+const loginCountBadge = document.getElementById("loginCountBadge");
+const answeredBadge = document.getElementById("answeredBadge");
+const timerEl = document.getElementById("timer");
+const dateNotice = document.getElementById("dateNotice");
+const timeBudgetNotice = document.getElementById("timeBudgetNotice");
+
+const startWrap = document.getElementById("startWrap");
+const startBtn = document.getElementById("startBtn");
+const quizForm = document.getElementById("quizForm");
+const submitBtn = document.getElementById("submitBtn");
+
+const resultEl = document.getElementById("result");
+const penaltyInfo = document.getElementById("penaltyInfo");
+const attemptInfo = document.getElementById("attemptInfo");
+const loginCountInfo = document.getElementById("loginCountInfo");
+const takeAgainBtn = document.getElementById("takeAgainBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+
+/* storage helpers */
+const LS = {
+  get(k, d=null){ try{const v=localStorage.getItem(k); return v?JSON.parse(v):d;}catch(e){return d;} },
+  set(k, v){ localStorage.setItem(k, JSON.stringify(v)); },
+  del(k){ localStorage.removeItem(k); }
+};
+const KEYS = {
+  currentEmail: "quiz_current_user_email",
+  user: (email)=> `quiz_user:${email}`,                 // includes name, email, loginCount, timeRemainingSec
+  attempts: (email)=> `quiz_attempts:${email}`,         // array of attempts
+  session: (email)=> `quiz_session:${email}`,           // ongoing attempt
+  persistedAnswers: (email)=> `quiz_answers:${email}`   // last answers to preload next attempt
+};
+
+/* state */
+let currentEmail = LS.get(KEYS.currentEmail, null);
+let timerInterval = null;
+
+/* date helpers */
+function toStart(d){ return new Date(`${d}T00:00:00`); }
+function toEnd(d){ return new Date(`${d}T23:59:59`); }
+function isWithinRange(iso){
+  const d = new Date(iso);
+  return d >= toStart(CONFIG.startDate) && d <= toEnd(CONFIG.endDate);
+}
+function todayWithinRange(){
+  const n = new Date();
+  return n >= toStart(CONFIG.startDate) && n <= toEnd(CONFIG.endDate);
+}
+
+/* user/attempt/session accessors */
+function getUser(email){ return LS.get(KEYS.user(email), null); }
+function saveUser(user){ LS.set(KEYS.user(user.email), user); }
+
+function getAttempts(email){ return LS.get(KEYS.attempts(email), []); }
+function saveAttempts(email, arr){ LS.set(KEYS.attempts(email), arr); }
+
+function getSession(email){ return LS.get(KEYS.session(email), null); }
+function saveSession(email, s){ LS.set(KEYS.session(email), s); }
+function clearSession(email){ LS.del(KEYS.session(email)); }
+
+function getPersistedAnswers(email){ return LS.get(KEYS.persistedAnswers(email), Array(quizQuestions.length).fill(null)); }
+function savePersistedAnswers(email, answers){ LS.set(KEYS.persistedAnswers(email), answers); }
+
+function attemptsInWindow(email){
+  return getAttempts(email).filter(a=>isWithinRange(a.startedAtISO)).length;
+}
+
+/* ui helpers */
+function show(el){ el.classList.remove("hidden"); }
+function hide(el){ el.classList.add("hidden"); }
+function fmt(sec){ const m=Math.floor(sec/60), s=sec%60; return `${m}:${s<10?("0"+s):s}`; }
+function answeredCount(arr){ return arr.filter(v=>v!==null && v!==undefined).length; }
+
+/* login */
+loginForm.addEventListener("submit", (e)=>{
+  e.preventDefault();
+  const name = usernameEl.value.trim();
+  const email = emailEl.value.trim().toLowerCase();
+  if(!name || !email) return;
+
+  let user = getUser(email) || { name, email, loginCount: 0, timeRemainingSec: CONFIG.durationMinutes*60 };
+  user.name = name;
+  user.loginCount = (user.loginCount||0) + 1;
+  if(typeof user.timeRemainingSec!=="number"){ user.timeRemainingSec = CONFIG.durationMinutes*60; }
+  saveUser(user);
+
+  currentEmail = email;
+  LS.set(KEYS.currentEmail, email);
+
+  const used = attemptsInWindow(email);
+  if(used >= CONFIG.maxAttempts){
+    blockMsg.textContent = "Maximum attempts reached for the allowed date range. You cannot take the quiz.";
+    show(blockMsg);
+    loginInfo.textContent = `Logins for ${email}: ${user.loginCount}`;
+    return;
+  }
+
+  loginInfo.textContent = `Logins for ${email}: ${user.loginCount}`;
+  enterQuiz();
+});
+
+/* enter quiz */
+function enterQuiz(){
+  hide(loginPage);
+  show(quizPage);
+  updateBadges();
+
+  if(!todayWithinRange()) show(dateNotice); else hide(dateNotice);
+
+  const user = getUser(currentEmail);
+  if(!user){ backToLogin(); return; }
+
+  if(user.timeRemainingSec <= 0){
+    timeBudgetNotice.textContent = "No time remaining. 20-minute time budget is fully used.";
+    show(timeBudgetNotice);
+    hide(startWrap); hide(quizForm); hide(submitBtn);
+    return;
+  } else {
+    hide(timeBudgetNotice);
+  }
+
+  const sess = getSession(currentEmail);
+  if(sess){
+    const rem = remainingSeconds(sess.startedAtISO, user.timeRemainingSec);
+    if(rem > 0){
+      renderQuestions(sess.answers, true);
+      show(quizForm); show(submitBtn); hide(startWrap);
+      startTimer(sess.startedAtISO, user.timeRemainingSec);
+      updateAnsweredBadge(sess.answers);
+      return;
+    } else {
+      autoSubmitFromExpiredSession();
+      return;
+    }
+  }
+
+  // No active session: show Start. Preload answers from last attempt for second attempt, but disabled until Start.
+  const preload = getPersistedAnswers(currentEmail);
+  renderQuestions(preload, false);
+  updateAnsweredBadge(preload);
+  hide(quizForm); hide(submitBtn); show(startWrap);
+}
+
+/* render questions */
+function renderQuestions(currentAnswers, enabled){
+  quizForm.innerHTML = "";
+  quizQuestions.forEach((item, idx)=>{
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend");
+    lg.textContent = `${idx+1}. ${item.q}`;
+    fs.appendChild(lg);
+
+    item.options.forEach(opt=>{
+      const id = `q${idx}_${opt}`;
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = `q${idx}`;
+      input.value = opt;
+      input.id = id;
+      input.disabled = !enabled;
+      if(currentAnswers[idx] === opt) input.checked = true;
+      input.addEventListener("change", ()=>{
+        const sess = getSession(currentEmail);
+        if(!sess) return;
+        sess.answers[idx] = opt;
+        saveSession(currentEmail, sess);
+        updateAnsweredBadge(sess.answers);
+      });
+      label.setAttribute("for", id);
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(" " + opt));
+      fs.appendChild(label);
+    });
+
+    quizForm.appendChild(fs);
+  });
+}
+
+/* start quiz: count attempt, start timer from remaining budget */
+startBtn.addEventListener("click", ()=>{
+  const used = attemptsInWindow(currentEmail);
+  if(used >= CONFIG.maxAttempts){ alert("Maximum attempts reached for the allowed date range."); return; }
+
+  const user = getUser(currentEmail);
+  if(!user || user.timeRemainingSec <= 0){
+    alert("No time remaining.");
+    return;
+  }
+
+  const startedAtISO = new Date().toISOString();
+  // preload answers from last attempt so second attempt shows previous answers
+  const preload = getPersistedAnswers(currentEmail);
+  saveSession(currentEmail, { startedAtISO, answers: preload.slice(), timeLimitMinutes: CONFIG.durationMinutes });
+
+  const attempts = getAttempts(currentEmail);
+  attempts.push({ startedAtISO, finishedAtISO: null, rawScore: null, finalScore: null, penalized: null });
+  saveAttempts(currentEmail, attempts);
+
+  renderQuestions(preload, true);
+  show(quizForm); show(submitBtn); hide(startWrap);
+  startTimer(startedAtISO, user.timeRemainingSec);
+  updateBadges();
+  updateAnsweredBadge(preload);
+});
+
+/* timer */
+function remainingSeconds(startedAtISO, budgetSec){
+  const started = new Date(startedAtISO).getTime();
+  const elapsed = Math.floor((Date.now() - started)/1000);
+  const rem = Math.max(0, budgetSec - elapsed);
+  return rem;
+}
+function startTimer(startedAtISO, budgetSec){
+  clearInterval(timerInterval);
+  tick();
+  timerInterval = setInterval(tick, 1000);
+  function tick(){
+    const user = getUser(currentEmail);
+    if(!user){ clearInterval(timerInterval); return; }
+    const sec = remainingSeconds(startedAtISO, user.timeRemainingSec);
+    timerEl.textContent = `Time left: ${fmt(sec)}`;
+    if(sec <= 0){
+      clearInterval(timerInterval);
+      submitQuiz(true);
+    }
+  }
+}
+function autoSubmitFromExpiredSession(){ submitQuiz(true); }
+
+/* submit */
+submitBtn.addEventListener("click", ()=> submitQuiz(false));
+
+function submitQuiz(auto){
+  const sess = getSession(currentEmail);
+  const user = getUser(currentEmail);
+  if(!sess || !user){
+    showResult(0, 0, false);
+    return;
+  }
+
+  const elapsed = Math.max(0, Math.floor((Date.now() - new Date(sess.startedAtISO).getTime())/1000));
+  const newRemaining = Math.max(0, (user.timeRemainingSec||CONFIG.durationMinutes*60) - elapsed);
+  user.timeRemainingSec = newRemaining;
+  saveUser(user);
+
+  const answers = (sess.answers||[]);
+  let raw = 0;
+  quizQuestions.forEach((q, i)=>{ if(answers[i] === q.answer) raw++; });
+
+  const penalized = !isWithinRange(sess.startedAtISO);
+  const finalScore = penalized ? Math.floor(raw * 0.5) : raw;
+
+  // close attempt
+  const attempts = getAttempts(currentEmail);
+  for(let i=attempts.length-1; i>=0; i--){
+    if(!attempts[i].finishedAtISO){
+      attempts[i].finishedAtISO = new Date().toISOString();
+      attempts[i].rawScore = raw;
+      attempts[i].finalScore = finalScore;
+      attempts[i].penalized = penalized;
+      break;
+    }
+  }
+  saveAttempts(currentEmail, attempts);
+
+  // persist answers for next attempt preload
+  savePersistedAnswers(currentEmail, answers);
+
+  clearInterval(timerInterval);
+  clearSession(currentEmail);
+
+  showResult(raw, finalScore, penalized);
+}
+
+/* result */
+function showResult(raw, finalScore, penalized){
+  hide(loginPage); hide(quizPage); show(resultPage);
+
+  resultEl.textContent = `Score: ${finalScore} / ${quizQuestions.length}`;
+  penaltyInfo.textContent = penalized ? `Penalty applied (outside date range). Raw: ${raw}` : `No penalty. Raw: ${raw}`;
+
+  const used = attemptsInWindow(currentEmail);
+  attemptInfo.textContent = `Attempt ${Math.min(used, CONFIG.maxAttempts)}/${CONFIG.maxAttempts}`;
+
+  const user = getUser(currentEmail);
+  loginCountInfo.textContent = user ? `Successful logins: ${user.loginCount} | Time remaining: ${fmt(user.timeRemainingSec||0)}` : "";
+
+  if(used >= CONFIG.maxAttempts || (user && user.timeRemainingSec<=0)){
+    takeAgainBtn.disabled = true;
+    takeAgainBtn.textContent = "Cannot Take Again";
+  } else {
+    takeAgainBtn.disabled = false;
+    takeAgainBtn.textContent = "Take Again";
+  }
+}
+
+/* badges */
+function updateBadges(){
+  const used = attemptsInWindow(currentEmail);
+  attemptBadge.textContent = `Attempt ${Math.min(used, CONFIG.maxAttempts)}/${CONFIG.maxAttempts}`;
+  const user = getUser(currentEmail);
+  loginCountBadge.textContent = `Logins: ${user ? user.loginCount : 0}`;
+}
+function updateAnsweredBadge(ansArr){
+  answeredBadge.textContent = `Answered ${answeredCount(ansArr)}/${quizQuestions.length}`;
+}
+
+/* take again: go back to quiz page (respect time left & attempts) */
+takeAgainBtn.addEventListener("click", ()=>{
+  const used = attemptsInWindow(currentEmail);
+  const user = getUser(currentEmail);
+  if(used >= CONFIG.maxAttempts){ alert("Maximum attempts reached."); return; }
+  if(user && user.timeRemainingSec<=0){ alert("No time remaining."); return; }
+  hide(resultPage);
+  enterQuiz();
+});
+
+/* logout: keep attempts & login count, clear session and current pointer */
+logoutBtn.addEventListener("click", ()=>{
+  clearInterval(timerInterval);
+  if(currentEmail) clearSession(currentEmail);
+  LS.del(KEYS.currentEmail);
+  // do not clear attempts or user data; requirement says attempts should persist after logout
+  usernameEl.value = "";
+  emailEl.value = "";
+  loginInfo.textContent = "";
+  blockMsg.textContent = "";
+  hide(blockMsg);
+  hide(quizPage); hide(resultPage); show(loginPage);
+});
+
+/* helpers */
+function backToLogin(){
+  hide(quizPage); hide(resultPage); show(loginPage);
+}
+
+/* init */
+(function(){
+  if(currentEmail){
+    const user = getUser(currentEmail);
+    if(user){
+      usernameEl.value = user.name || "";
+      emailEl.value = user.email || "";
+      loginInfo.textContent = `Logins for ${user.email}: ${user.loginCount || 0}`;
+      enterQuiz();
+      return;
+    }
+  }
+  show(loginPage);
+})();
+</script>
+</body>
+</html>
